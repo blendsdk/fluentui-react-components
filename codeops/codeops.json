@@ -7,5 +7,18 @@
     "minimumReviewers": 1,
     "stopOnMajorFinding": true
   },
-  "metrics": { "enabled": false }
+  "metrics": { "enabled": false },
+  "repo": {
+    "enabled": true,
+    "provider": "github",
+    "remote": "origin",
+    "labels": {
+      "bug": "bug",
+      "gap": "enhancement",
+      "tech-debt": "tech-debt",
+      "task": "task",
+      "provenance": "codeops"
+    },
+    "pinDashboard": false
+  }
 }
