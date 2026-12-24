@@ -73,6 +73,9 @@ Every finding gets a numbered, structured entry.
 > **Iteration**: [N] (first scan / re-scan after fixes)
 > **Artifact**: [type] at [path]
 > **Codebase Grounded**: [N] source files examined, [M] references verified
+> **Independence**: mixed-model | mixed-effort | uniform-effort
+> Effort: <requested>→<applied> (<mapping>)
+> **Plan digest**: <64 hex>
 > **Last Updated**: [Date]
 
 ### Codebase Context Summary
@@ -106,6 +109,9 @@ Every finding gets a numbered, structured entry.
 
 Use the severity icons from SKILL.md (red/orange/yellow/blue circles) in the actual report.
 
+Omit the `Effort` line when no level is active; do not write `default`. The line is disclosure,
+never a gate: a fail-open mapping is reported as `unavailable` rather than blocking the scan.
+
 ## Step 5: Present findings and collect decisions
 
 1. **Present grouped by severity** — CRITICAL first, then MAJOR, MINOR, OBSERVATION.
@@ -115,11 +121,18 @@ Use the severity icons from SKILL.md (red/orange/yellow/blue circles) in the act
    use `**User Decision:** [their choice]`. With active auto-design, an eligible technical
    resolution uses the canonical delegated marker and complete provenance from
    `_shared/auto-design.md`; reserved decisions still use `**User Decision:**`. A delegated
-   resolution does not authorize applying the fix or waiving a finding.
+   resolution does not authorize applying the fix or waiving a finding. The narrow deliver-specific
+   clause in **Deliver report evidence** below is an exception only for eligible minor
+   plan-document notes with delegated provenance; reserved, security, and scope risks remain
+   unchanged.
 4. **Keep scope authority separate.** Finding resolution and expansion authorization are separate.
    If an explored remediation exceeds the confirmed product scope, link the finding to its `SE-*`
    proposal and collect a distinct `Keep`, `Defer`, or `Discard` ruling. In strict scope, optional
    remediations are not reported.
+
+A Defer is offered as either a **Deferred** follow-up (decision, owner, revisit; a capture
+candidate when it names a repository defect with `file:line`) or a pure **Accepted Risk** (not a
+candidate). Answers are recorded as `**User Decision:**` lines.
 
 ### Batch presentation rules
 
@@ -145,7 +158,7 @@ same deferral again.
 | "Fix it per your recommendation" | Record `Resolved — User accepted recommendation: [Option X]`. Valid. |
 | "Go with Option A" | Record `Resolved — User chose Option A`. |
 | "This isn't actually an issue" | Record `Dismissed — User: "[reasoning]"`. Valid — only the user can dismiss. |
-| "I'll fix this later" | Ask to record as a known accepted risk (won't block the pass but noted). If yes: `Accepted Risk — User deferred: "[reason]"` — the preflight face of the shared `⏸ Deferred` status (`_shared/zero-ambiguity-gate.md`); name the decision, owner, and revisit-trigger in the reason. For extra complexity, this applies only after the machinery is removed from the executable artifact and rechecked. |
+| "I'll fix this later" | Ask whether the finding is a follow-up candidate or a pure accepted risk. A follow-up records `Deferred — [reason] · owner: [who] · revisit: [trigger]` (the shared `⏸ Deferred` form) and becomes an issue-capture candidate when it names a repository defect with `file:line`. A pure accepted risk records `Accepted Risk — User deferred: "[reason]"` and is not a candidate. For extra complexity, this applies only after the machinery is removed from the executable artifact and rechecked. |
 | "You decide" | "I've given my recommendation above. Confirm you'd like Option [X]?" — user MUST explicitly confirm. |
 
 For a complexity escalation, explicit approval of the named larger machinery resolves the finding
@@ -269,6 +282,72 @@ in the token refresh flow that AR #7 didn't cover.
 
 Do not re-litigate an Ambiguity Register decision unless new information invalidates it — reference
 the AR entry and explain what changed.
+
+## Issue candidates (capture point)
+
+The report ends with the two candidate sections, after the findings and the resolution ledger:
+
+```markdown
+## Issue candidates
+| ID | Kind | Severity | Fingerprint | Path | State |
+|----|------|----------|-------------|------|-------|
+| IC-001 | bug | major | v1:… | src/x.ts | pending |
+
+## Issue candidate drafts
+### IC-001 — …
+```
+
+Rows are keyed by fingerprint. A re-scan preserves `created #n`, `created #match`, `declined`, and
+`deferred`; it never duplicates a row, and a declined candidate is not proposed again in that
+report. A security finding has **no report row to preserve**; the report carries only the
+placeholder/count (two findings read `2 security findings held privately`) and the private offer is
+repeated only for the current run, never for a previous run. The shared protocol is the single owner
+of the gate, the candidate model, and the hand-off template; the preflight skill adds the
+audit-specific Deferred selection, the kind map, and the placement rules.
+
+
+## Deliver report evidence (status, digest, and staleness)
+
+Preflight writes the canonical plan report header fields used by deliver:
+
+- `> **Status**: ✅ PREFLIGHT PASSED — …`
+- `> **Status**: ✅ PREFLIGHT PASSED WITH NOTES — …`
+- `> **Status**: ❌ PREFLIGHT BLOCKED — …`
+- `> **Status**: REVIEW IN PROGRESS — …`
+- `> **Plan digest**: <64 hex>` computed by
+  `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_deliver.py" plan-digest --root . --plan-dir <plan>`
+  over the design artifacts defined in the deliver helper contract.
+
+Preflight writes the digest when it saves the report; existing reports without it are treated as
+stale by the deliver reader.
+
+**Execution-owned staleness exemption.** Task marks/suffixes/progress/last updated, phase baseline
+tree/expected-modification-set/scope-mode metadata, execution-appended `Fix CI:` tasks, ledger
+sections `05-findings.md`, and runtime AR rows do not stale a passing report; substantive design
+changes do. Keep the existing compare-and-targeted-recheck rule as the general rule.
+
+**`--continue` states.** No report → fresh; `_preflight-notes.md` or `REVIEW IN PROGRESS` →
+`--continue`; completed blocked → stop (or interactive resolution); passing report stale by digest →
+targeted re-scan; passing current → consume. A completed report status/digest takes precedence over
+leftover `_preflight-notes.md`.
+
+**Fix authority and minor notes.** Invoking deliver + `--auto-design` authorizes fixing eligible
+in-scope plan-document findings; reserved rulings and iteration-bound handling follow the preflight
+skill. Under deliver + auto-design, eligible minor (🟡) notes are recorded as accepted notes with
+delegated provenance (deliver root ID/eligibility) without a user ruling; reserved, security, and
+scope decisions still stop/park. This narrow deliver-specific clause is a minor plan-document note,
+not risk acceptance, and `PASSED WITH NOTES` has an authorized provenance path through it. The
+existing "delegated resolution does not authorize applying the fix or waiving a finding" wording is
+amended only by this narrow deliver-specific minor-note clause.
+
+**Blocked-report recovery.** An interactive `/deliver` rerun of a completed blocked report routes to
+preflight resolution/re-scan through the question tool (present the finding, collect the reserved
+ruling, apply an authorized fix, verify, write a new report); a non-interactive result stops.
+
+**Pause routing.** All pauses use the question tool and return the shared pending-question record
+(deliver classifies the result: answered/inline applies, non-interactive decision → park,
+non-interactive routine → skip/list (no park), non-interactive failure → stop, interactive
+cancellation → re-ask/stop locally).
 
 ## Same-agent bias awareness — NON-NEGOTIABLE
 

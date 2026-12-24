@@ -1,7 +1,11 @@
 ---
 name: setup-codeops
 description: >-
-  Sets up or upgrades CodeOps in the current git repo. It scaffolds a fresh nested codeops/ layout, auto-migrates a flat requirements/ + plans/ layout, and detects obsolete traceability.json workflow-state graphs in an existing nested project. Use when the user says "setup-codeops", "/setup-codeops", "set up codeops", "initialize codeops", "upgrade existing codeops", "migrate to the nested layout", or "scaffold the codeops structure". Supports --dry-run and unattended --yes. Every migration previews deterministically, refuses unsafe or ambiguous apply, requires clean Git state for writes, and is idempotent. setup-codeops is the SOLE writer of the layout marker.
+  Use when the user wants to set up, upgrade, or migrate CodeOps in the current git repository —
+  "setup-codeops", "/setup-codeops", "set up codeops", "initialize codeops", "upgrade existing
+  codeops", "migrate to the nested layout", "scaffold the codeops structure". Accepts --dry-run and
+  --yes. Not for agent routing (use setup-routing) or for upgrading individual plans (use
+  upgrade-plan).
 ---
 
 # CodeOps Layout Setup (`setup-codeops`)
@@ -57,6 +61,45 @@ fresh scaffold should live in version control) and suggest `git init` first.
 | `--dry-run` | Preview only — compute and show what would happen; change **nothing**. |
 | `--yes` | Apply an unblocked migration without confirmation, then verify it. Safety refusals still apply. |
 
+## Legacy guidance cleanup
+
+Earlier releases rendered this managed line in `AGENTS.md`:
+
+```text
+- Discovery: enabled — question rounds open in the local Discovery page
+```
+
+After the layout branch, remove it. This step edits only `AGENTS.md`, never `codeops/`, so the
+layout branch's "change nothing" rules still hold. It runs on every layout outcome — scaffold,
+no-op, migration applied, a blocked migration preview, or a stop on an unsafe or invalid
+`codeops/codeops.json` — except `--dry-run` (report what would be removed), the not-a-git-repo
+refusal, and a declined migration confirmation, which change nothing.
+
+- Match the line by trimmed full-line match, em dash included; an indented copy matches and is
+  removed whole. Recognize each marker (`<!-- CODEOPS-PROJECT:START -->`, and so on) the same way,
+  as a whole trimmed line.
+- Remove it only inside exactly one well-formed `CODEOPS-PROJECT` block, never inside its owned
+  `CODEOPS-TESTING` sub-block; leave copies outside the block untouched.
+- Remove only the line and its own line terminator (`\n` or `\r\n`); no other byte changes.
+- Never write through a symlinked `AGENTS.md`.
+- When `AGENTS.md` is absent, it has neither `CODEOPS-PROJECT` marker, or the block has no such
+  line, say nothing.
+- When the markers are malformed — only one present, either duplicated, or reversed — and the file
+  contains the line, change nothing and suggest `analyze-project`.
+- Report a removal in one line: `Removed the legacy Discovery line from AGENTS.md.`
+
+## Offer the repository step
+
+After the layout branch and the legacy guidance cleanup, on **any successful interactive run**:
+
+- **No `repo` section** → ask *"Connect the issue tracker and CI now (setup-repo)?"* (recommended:
+  yes when the user asked to set up; otherwise no). On a yes, run the `setup-repo` skill.
+- **A `repo` section exists** → show its status (`enabled` + provider) instead of the offer. Never
+  re-offer an existing section.
+- **`--yes` or `--dry-run`** → skip the offer and enable nothing.
+
+The offer runs after this skill's own work, so a no-op also reaches it.
+
 ## Migration engines (delegation — do not re-implement)
 
 Flat-to-nested path arithmetic, slug derivation, hazard scanning, dirty-tree refusal,
@@ -96,7 +139,9 @@ recommendation-hardening protocol (`_shared/recommendation-hardening.md`).
 ---
 
 > **Workspace hygiene (non-negotiable):** put every temporary artifact this run creates in
-> `$CODEOPS_TMPDIR` (fallback: the OS temp directory), never in the repository, and delete them
+> the validated `$CODEOPS_TMPDIR` in the owning worktree's `codeops/tmp/<runtime-id>/`.
+> Without ready runtime scratch, warn, continue output-only work and report file-backed steps
+> unavailable; do not select an OS-temp fallback. Delete them
 > all before reporting completion. Never delete user files, versioned artifacts, worktrees, or
 > another session's temporary files. Full rules:
 > [_shared/workspace-hygiene.md](../../_shared/workspace-hygiene.md).

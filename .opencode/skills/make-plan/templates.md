@@ -46,7 +46,8 @@ excerpt at dispatch time — excerpting for a handoff packet is not restatement)
 > **Feature**: [Brief description]
 > **Status**: Planning Complete
 > **Created**: [Date]
-> **Implements**: RD-NN, RD-NN   (one or more RD identifiers; feature-qualify in nested layout)
+> **Implements**: RD-NN, RD-NN   (one or more RD identifiers, task ids, or `gh:` issue refs; feature-qualify RD/T/REQ in nested layout)
+> **Tracking issue**: gh:<n>   (issue-built plans only; never a member of Implements)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -59,6 +60,21 @@ excerpt at dispatch time — excerpting for a handoff packet is not restatement)
 **Smallest viable design:** [The direct solution and existing patterns it reuses]
 **Excluded machinery:** [Only larger support surfaces actually considered, or `None`]
 **Approved complexity:** [AR references, or `None`]
+
+## Planning Coverage
+
+> Copied from the plan register after Phase 1C. Omit this section when the run used
+> `--no-coverage-hunt`; record `**Coverage:** disabled — --no-coverage-hunt` in the overview
+> instead.
+
+> **Coverage**: <completed>/<total> clusters · <examined>/12 categories · <N> candidates · <M> residual limits · Effort: <requested→applied> · Independence: <mixed-model|mixed-effort|uniform-effort>
+> **Freshness**: Coverage as of <date>; artifacts <list>
+
+| Cluster | Area | Examined | Not examined / limit | Candidates | Notes / limit | Confidence |
+|---------|------|----------|----------------------|------------|---------------|------------|
+| ... | ... | ... | ... | ... | ... | ... |
+
+**Source note:** merged `CV-*` IDs per register row, or “none.”
 
 ## Document Index
 
@@ -190,6 +206,22 @@ With no RD upstream, `01-requirements.md` IS the owning requirements doc:
 
 ---
 
+## Issue-derived additions
+
+An issue-derived plan adds the provenance table to `01-requirements.md`:
+
+```markdown
+## Issue sources
+
+| Ref | External | Provenance |
+|-----|----------|------------|
+| gh:12 | no | Captured from cache TTL evidence |
+| gh:15 | yes | Contributor report; paraphrased |
+```
+
+`Implements` lists the member issues only. The parent tracking issue stays on the index's
+`> **Tracking issue**: gh:<n>` line and never appears in the member list.
+
 ## 02-current-state.md — Current State Analysis
 
 ```markdown
@@ -211,6 +243,14 @@ With no RD upstream, `01-requirements.md` IS the owning requirements doc:
 
 ### Code Analysis
 [Key code snippets and analysis]
+
+## File-size verdicts
+
+| Path | Lines | Verdict | Reason / AR |
+| ---- | ----- | ------- | ----------- |
+| [path] | [n] | keep-whole / split / deferred | [reason, the user's deferral reason, or AR # for a split ruling] |
+
+[Or: `None — no touched existing file is over the size signal.`]
 
 ## Gaps Identified
 
@@ -311,6 +351,21 @@ With no RD upstream, `01-requirements.md` IS the owning requirements doc:
   when feasible; otherwise record `N/A` and the concrete reason instead of building a new harness.
 - Adjust targets per project in `01-requirements.md` (an AR-referenced decision) — never
   silently.
+
+## Test Slices & Groups (optional)
+
+> Fill this table when the project has a test map (`codeops/test-map.json` or
+> `codeops/test-map/`) or when the plan records a validated `**Task verify**` scoped command.
+> For a map-less project with no scoped command, write `N/A — full verify only` and keep the
+> existing plan shape.
+
+| Slice | Tier | Test Files | Sources | Depends On | Gate |
+| ----- | ---- | ---------- | ------- | ---------- | ---- |
+| [slice] | task | [paths] | [paths] | [slice/group] | task |
+| [slice] | release | [paths] | [paths] | [task group] | release |
+
+Every slice needs a task-tier test. Every slice needs a release or acceptance group, or a
+recorded manual/external/N/A acceptance reason.
 
 ## 🚨 Specification Test Cases (MANDATORY — NON-NEGOTIABLE)
 
@@ -436,19 +491,19 @@ task-size criteria in [quality-checklist.md](quality-checklist.md))
 > The task checkboxes in the phase sections below are the **single source of truth** for
 > progress. Every task line appears exactly once in this document. The executing agent MUST:
 >
-> 1. **On implementation:** mark the task `[~]` with a timestamp —
->    `- [~] 1.1.1 Task description ⏳ (implemented: YYYY-MM-DD HH:MM)`
-> 2. **On verify pass:** promote it to `[x]` —
->    `- [x] 1.1.1 Task description ✅ (completed: YYYY-MM-DD HH:MM)`
-> 3. **Update the Progress header** (`> **Progress**: X/Y tasks (Z%)`) and the Last Updated
->    stamp after EVERY task — never batch updates. Only `[x]` counts as complete.
-> 4. **Resume** by scanning the phase sections top-to-bottom: the first `[~]` task is resumed
->    first, else the first `[ ]` task.
-> 5. **On blocker:** mark the task `[!]` and append `Blocked: <short reason>` on the same line.
->    The plan lifecycle is `Ready`, `Executing`, `Done`, or `Blocked`, derived from these markers.
+> 1. **Record every transition with one call** —
+>    `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_plan.py" mark --plan <this plan's folder>
+>    --task <id> --state implemented` on implementation (`[~]`), `--state done` on verify pass
+>    (`[x]`), `--state blocked --note "<short reason>"` on a blocker (`[!]`). `mark` writes the
+>    timestamped status suffix, refreshes the Progress header and Last Updated stamp (only `[x]`
+>    counts as complete), and prints the progress bar — never batch or hand-edit updates (the one
+>    exception: restoring a resolved `[!]` task to `[ ]` before it is implemented).
+> 2. **Resume** by scanning the phase sections top-to-bottom: the first `[~]` task is resumed
+>    first, else the first `[ ]` task. The plan lifecycle is `Ready`, `Executing`, `Done`, or
+>    `Blocked`, derived from these markers.
 >
-> Timestamps come from `date '+%Y-%m-%d %H:%M'` — never invented. Failure to keep the marks
-> current means progress is invisible after crashes, context resets, or session handoffs.
+> Failure to keep the marks current means progress is invisible after crashes, context resets, or
+> session handoffs.
 
 ---
 
@@ -458,8 +513,10 @@ task-size criteria in [quality-checklist.md](quality-checklist.md))
 > committed, staged, unstaged, and untracked phase-start state)_
 > **Lenses**: [add-on lenses — include this line only when the target repo carries a quality
 > profile; informational: activation stays profile-driven]
-> **Reasoning**: [advisory level — `low`, `medium`, `high`, or `max`, with a one-line reason;
-> derivation in `../../_shared/reasoning-effort.md` §Plan suggestion derivation]
+> **Reasoning**: [advisory level — `low`, `medium`, `high`, `xhigh`, or `max`, with a one-line
+> reason; adversarial or high-risk phases suggest `xhigh`, and `max` is explicit-only (the
+> verified DeepSeek `xhigh→max` mapping is the one exception); derivation
+> in `../../_shared/reasoning-effort.md` §Plan suggestion derivation]
 
 ### Step 1.1: [Step Objective]
 
@@ -478,7 +535,10 @@ task-size criteria in [quality-checklist.md](quality-checklist.md))
 - [ ] Deliverable 1
 - [ ] All verification passing
 
-**Verify**: [Project's verify command from AGENTS.md / detected conventions]
+**Test slices**: [optional — slice/tier summary, or `N/A — full verify only`]
+**Task verify**: [optional validated scoped command and observed test count, or omit]
+**Verify (gate)**: [full project verify command from AGENTS.md / detected conventions]
+**Verify**: [legacy alias — same as the gate command when only one line is used]
 
 ---
 

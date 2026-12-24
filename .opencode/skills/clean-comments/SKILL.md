@@ -1,6 +1,9 @@
 ---
 name: clean-comments
-description: Audit and clean source comments and API documentation without changing behavior. Use for clean comments, clean JSDoc, remove planning references from code, improve API docs, or enforce CodeOps documentation standards. Removes ephemeral requirement/plan identifiers, documents non-trivial public behavior, and supports report-only or references-only modes.
+description: >-
+  Use when the user wants source comments and API documentation cleaned without changing behavior —
+  clean comments, clean JSDoc, remove planning references from code, improve API docs, enforce
+  CodeOps documentation standards. Not for architecture documentation (use techdocs).
 ---
 
 # Clean source documentation
@@ -24,7 +27,9 @@ Documentation explains the shipped system, not the temporary process that produc
 ---
 
 > **Workspace hygiene (non-negotiable):** put every temporary artifact this run creates in
-> `$CODEOPS_TMPDIR` (fallback: the OS temp directory), never in the repository, and delete them
+> the validated `$CODEOPS_TMPDIR` in the owning worktree's `codeops/tmp/<runtime-id>/`.
+> Without ready runtime scratch, warn, continue output-only work and report file-backed steps
+> unavailable; do not select an OS-temp fallback. Delete them
 > all before reporting completion. Never delete user files, versioned artifacts, worktrees, or
 > another session's temporary files. Full rules:
 > [_shared/workspace-hygiene.md](../../_shared/workspace-hygiene.md).

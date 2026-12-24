@@ -1,15 +1,10 @@
 ---
 name: grill-me
 description: >-
-  Relentlessly interrogate a design to eliminate ambiguity before any planning,
-  requirements, or implementation work begins. Use for "grill me", "grill-me",
-  "disambiguate", "deep-dive", or "interview me about this". Runs a structured,
-  branch-by-branch interview: maps the design tree of major decision branches,
-  walks each branch surfacing options, assumptions, and sub-decisions one at a
-  time, resolves cross-branch dependencies, and confirms explicit shared
-  understanding. Acts as a senior architect conducting a design review — never
-  accepts vague answers, names every decision/assumption/constraint, resolves
-  dependencies first, and tracks the decision tree until zero ambiguity remains.
+  Use when the user wants to be interrogated about a design to remove ambiguity before requirements,
+  planning, or implementation — "grill me", "grill-me", "disambiguate", "deep-dive", "interview me
+  about this". Not for writing requirements (use make-requirements), writing a plan (use make-plan),
+  or auditing a finished artifact (use preflight).
 ---
 
 # Deep Disambiguation Protocol (`grill-me`)
@@ -23,13 +18,26 @@ implementation work begins.
 
 ## Auto-effort option
 
-If `$ARGUMENTS` contains exactly one exact standalone `--auto-effort` or `--auto-effort=<level>`
-token before the first `--` sentinel, remove it before resolving targets, paths, or modes; zero
-occurrences means this skill's recommended level (`high`) is printed as a suggestion only, more
-than one or an invalid level is an argument error; announce
-`Auto-effort active — reasoning <level> applied for this run`; then read and apply
-[../../_shared/reasoning-effort.md](../../_shared/reasoning-effort.md) §Auto-effort option. The
-run clears the level before its final summary.
+Automatic effort is on by default at `high`. Bare `--auto-effort` requests the same normal policy;
+`--auto-effort=<level>` forces the level for the whole run. Accept `low`, `medium`, `high`,
+`xhigh`, and `max`; canonical `max` requires explicit selection.
+Parse at most one exact standalone effort option before the first `--` sentinel and remove it
+before resolving targets. Repeated or conflicting switches, empty assignments, invalid levels
+and invalid value forms are argument errors before any state mutation. Tokens at or after `--`
+remain target content.
+`--no-auto-effort` is contribution-only: neither set nor clear shared state at entry or exit.
+Suppress automatic child dispatch markers; preserve independently explicit markers and routing.
+Its notice must state that shared concurrent state can still influence effective effort.
+Track successful activation in a local invocation record. Clear at completion only if this run
+successfully set state; an opted-out run must not clear.
+Every set, status and clear helper call requires both `--root "$REPO_ROOT"` and `--dir "$CODEOPS_TMPDIR"`.
+Do not adapt the command to an older helper or let mismatched shared resources override this block.
+If the required form is rejected, continue advise-only without activation or completion clear.
+Announce `Automatic effort requested: <level>`; report recording separately, not as application.
+Use plugin capability evidence for applied mapping; without that evidence, application is unknown.
+If scratch or the helper fails, announce automatic effort unavailable and continue advise-only,
+with no OS-temp fallback. Read and apply the full command, lifecycle and accepted shared-clear
+limit in [../../_shared/reasoning-effort.md](../../_shared/reasoning-effort.md) §Auto-effort option.
 
 ## Core Directive
 
@@ -354,7 +362,9 @@ constraints, and deferrals — ready to feed into any downstream skill.
 ---
 
 > **Workspace hygiene (non-negotiable):** put every temporary artifact this run creates in
-> `$CODEOPS_TMPDIR` (fallback: the OS temp directory), never in the repository, and delete them
+> the validated `$CODEOPS_TMPDIR` in the owning worktree's `codeops/tmp/<runtime-id>/`.
+> Without ready runtime scratch, warn, continue output-only work and report file-backed steps
+> unavailable; do not select an OS-temp fallback. Delete them
 > all before reporting completion. Never delete user files, versioned artifacts, worktrees, or
 > another session's temporary files. Full rules:
 > [_shared/workspace-hygiene.md](../../_shared/workspace-hygiene.md).

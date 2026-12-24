@@ -1,6 +1,10 @@
 ---
 name: setup-routing
-description: Configure risk- and capability-based OpenCode subagent routing for a project. Use when the user asks to set up CodeOps routing, specialist reviewers, model or reasoning policy, or project-local agents. Analyzes the system's domains and risks, proposes roles and review requirements, records structured CodeOps policy, and optionally generates project-local OpenCode agent files. Never weakens CodeOps gates when agents are unavailable.
+description: >-
+  Use when the user wants CodeOps subagent routing configured for a project — set up CodeOps
+  routing, specialist reviewers, model or reasoning policy, project-local agents. Not for the
+  on-demand specialist-agent check (use analyze-agents) or for setting up the CodeOps layout (use
+  setup-codeops).
 ---
 
 # Configure CodeOps routing for OpenCode
@@ -58,6 +62,14 @@ Present:
 - exact files that would change.
 
 Model names are implementation choices, not policy names. Default to the current OpenCode model guidance and environment availability. A project override may pin a model, but every role must remain operable without the pin.
+
+Reasoning effort uses the canonical five levels (`low`, `medium`, `high`, `xhigh`, `max`). `xhigh`
+is the ceiling for adversarial or high-risk work; a max guard keeps `max` explicit-only (the
+verified DeepSeek `xhigh→max` mapping is the one exception). Runtime
+variants win, backed by the small verified provider table and a one-step nearest rule; an
+unmappable level fails open. New generated specialists default to `xhigh` (pre-marker `max` agents
+remain a legacy exception). Model diversity is optional and needs project approval: every workflow
+works on the inherited current model with effort allocation alone.
 
 ## Structured policy
 
@@ -120,7 +132,9 @@ Report configured roles, model pins if any, read-only roles, fallbacks, and unre
 ---
 
 > **Workspace hygiene (non-negotiable):** put every temporary artifact this run creates in
-> `$CODEOPS_TMPDIR` (fallback: the OS temp directory), never in the repository, and delete them
+> the validated `$CODEOPS_TMPDIR` in the owning worktree's `codeops/tmp/<runtime-id>/`.
+> Without ready runtime scratch, warn, continue output-only work and report file-backed steps
+> unavailable; do not select an OS-temp fallback. Delete them
 > all before reporting completion. Never delete user files, versioned artifacts, worktrees, or
 > another session's temporary files. Full rules:
 > [_shared/workspace-hygiene.md](../../_shared/workspace-hygiene.md).

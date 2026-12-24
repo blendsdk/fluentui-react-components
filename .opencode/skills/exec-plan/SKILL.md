@@ -1,16 +1,11 @@
 ---
 name: exec-plan
 description: >-
-  Executes an implementation plan created by the make-plan skill. Use when the user says
-  "exec-plan", "run the plan", "execute the plan", "implement the named feature plan",
-  or "continue the plan for a feature". Accepts a feature name and an optional commit-mode
-  flag: --ask-commit (default, ask after each verified task), --no-commit (never commit),
-  or --auto-commit (commit + push after each verified task). Reads the feature's execution plan,
-  finds the next incomplete task, and runs the per-task loop (implement, update the execution
-  plan immediately, verify, then commit per mode) following specification-first task ordering.
-  Under the repo's CodeOps quality policy, a risk-derived quality loop reviews each executed
-  phase (reviewer + auditor agents); critical/major findings require an authorized ruling in
-  every commit mode, using the user in normal mode or eligible delegated resolution in auto-design.
+  Use when the user wants to execute, run, continue, or resume an implementation plan created by
+  make-plan — "exec-plan", "run the plan", "execute the plan", "implement the named feature plan",
+  "continue the plan for a feature". Takes a feature name and an optional --ask-commit (default),
+  --no-commit, or --auto-commit. Not for creating a plan (use make-plan) or auditing one (use
+  preflight).
 ---
 
 # exec-plan — Execute an Implementation Plan
@@ -38,15 +33,31 @@ update.
 
 ## Auto-effort option
 
-If `$ARGUMENTS` contains exactly one exact standalone `--auto-effort` or `--auto-effort=<level>`
-token before the first `--` sentinel, remove it before resolving targets, paths, or modes; zero
-occurrences means each phase's `Reasoning:` level is printed as a suggestion only, more than one
-or an invalid level is an argument error; announce
-`Auto-effort active — reasoning <level> applied for this run`; then read and apply
-[../../_shared/reasoning-effort.md](../../_shared/reasoning-effort.md) §Auto-effort option. A bare
-flag follows each phase's suggestion; `--auto-effort=<level>` forces that level for the whole run,
-including every dispatch marker composed during it. The run clears the level before its final
-summary.
+Automatic effort is on by default, following each current phase's declared reasoning suggestion.
+Bare `--auto-effort` requests the same normal policy; `--auto-effort=<level>` forces the level
+for the whole run. Accept `low`, `medium`, `high`, `xhigh`, and `max`;
+canonical `max` requires explicit selection.
+Parse at most one exact standalone effort option before the first `--` sentinel and remove it
+before resolving targets. Repeated or conflicting switches, empty assignments, invalid levels
+and invalid value forms are argument errors before any state mutation. Tokens at or after `--`
+remain target content.
+`--no-auto-effort` is contribution-only: neither set nor clear shared state at entry or exit.
+Suppress automatic child dispatch markers; preserve independently explicit markers and routing.
+Its notice must state that shared concurrent state can still influence effective effort.
+Track successful activation in a local invocation record. Clear at completion only if this run
+successfully set state; an opted-out run must not clear.
+Every set, status and clear helper call requires both `--root "$REPO_ROOT"` and `--dir "$CODEOPS_TMPDIR"`.
+Do not adapt the command to an older helper or let mismatched shared resources override this block.
+If the required form is rejected, continue advise-only without activation or completion clear.
+In default/bare phase-following mode, for a phase without a suggestion, clear this run's preceding
+contribution if successfully set, then inherit; do not invent a level. The forced whole-run
+`--auto-effort=<level>` takes precedence: retain it in no-suggestion phases and automatically
+composed child markers; do not clear it at phase boundaries.
+Announce `Automatic effort requested: <level>`; report recording separately, not as application.
+Use plugin capability evidence for applied mapping; without that evidence, application is unknown.
+If scratch or the helper fails, announce automatic effort unavailable and continue advise-only,
+with no OS-temp fallback. Read and apply the full command, lifecycle and accepted shared-clear
+limit in [../../_shared/reasoning-effort.md](../../_shared/reasoning-effort.md) §Auto-effort option.
 
 Execute the implementation plan at `plans/$ARGUMENTS/99-execution-plan.md`. The first
 argument is the feature name; an optional flag selects the commit mode.
@@ -86,6 +97,88 @@ gate. An optional change is silent in strict scope or a non-executable `SE-*` pr
 exploration mode; accepting the related finding is not scope authorization.
 
 This skill covers **execution only**. To create a plan, use the make-plan skill.
+
+## Repository hint
+
+When a plan is loaded and `codeops/codeops.json` has no `repo` section, and this session has not
+shown the hint yet, print once:
+
+`Repo integration is off — run setup-repo to enable issue capture and CI watching.`
+
+Do not show it when the section exists with `enabled: false`; integration is then deliberately
+off, and no provider mutation runs without `repo.enabled: true`.
+
+## Issue capture
+
+Capture is opt-in and shared. The rules — qualification, the candidate model, the hand-off template,
+fingerprints, dedupe, the batch, auto-create, the dashboard, security, and summaries — live in
+[`_shared/issue-capture.md`](../../_shared/issue-capture.md). This skill owns the capture points and
+their timing.
+
+Before any capture point, read the config with
+`python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" read --root .` and require
+`repo.enabled` to be `true`. When the section is absent, show the one-line hint once; when it exists
+with `enabled: false`, stay silent. In both off cases, the skill writes no candidate section and
+makes no `codeops_repo.py` call. Automatic `issue create` and `issue comment` calls pass `--capture`;
+an explicit `issues create` request is exempt.
+
+| Point | When | Storage | Batch |
+|-------|------|---------|-------|
+| Full plan phase | After the quality step and any split decision, before techdocs | `05-findings.md` | Phase end in ask/no-commit; plan end in `--auto-commit` |
+| Plan end | After the final verify | same ledger | Once, all modes |
+| Mini-plan | At its plan end, after its verify | its own `05-findings.md` | At that point |
+| Trivial task | At task end, after the verify | session-only | Immediately, one line |
+
+The `05-findings.md` ledger gains the `## Issue candidates` and `## Issue candidate drafts` sections,
+appended after the review findings and created lazily on the first candidate. A security candidate
+has no ledger row; the committed ledger carries only the placeholder
+`1 security finding held privately`. A `TODO` or `FIXME` filed this way is rewritten after the issue
+exists, in a follow-up commit under the active commit mode, using the exact `issue ref` form. The
+phase-end batch report, the plan-end summary, and the session summary add the fixed `Issues:` line
+from the protocol. Batch timing per mode is in [commit-modes.md](commit-modes.md); the phase order is
+in [execution-protocol.md](execution-protocol.md).
+
+## Issue references and closes
+
+A plan built from issues records its members on `> **Implements**: gh:12, gh:15` and, when it has
+one, its parent on `> **Tracking issue**: gh:<n>`. Execution follows these rules:
+
+- A task line may carry an issue token such as `(gh:12)`. The commit message gains a `Refs: #12`
+  trailer; the trailer uses the adapter's `issue ref` output, so a fork uses `Refs: owner/repo#12`,
+  and a task without a token references every member issue, never the parent. A
+  `> **Issue map**: <task-id> → <ref>` entry overrides that for the named task.
+- The plan-end summary prints `Refs <issue ref>` for the PR description and never `Closes`.
+- The plan ledger gains `## Issue closes`. Write the ledger before the plan-end batch with
+  `awaiting merge` rows, run the FR-7 guards before offering a close, and close the parent last.
+  The outcome follows the active commit mode: in `--ask-commit` the end-of-plan commit carries it;
+  in `--auto-commit` the outcome follow-up commit carries it, using a ledger-only commit when no
+  TODO rewrite exists; in `--no-commit` it stays uncommitted until the user commits.
+
+## CI watching
+
+CI watching is opt-in and shared. The rules — activation, attribution, the fix loop, logs, and
+summaries — live in [`_shared/ci-watch.md`](../../_shared/ci-watch.md); this skill owns the watch
+points and their timing.
+
+Before any watch, read `codeops/codeops.json` and require `repo.enabled: true`. Watch only after
+exec-plan itself pushed:
+
+| Point | When | Watch |
+|-------|------|-------|
+| Full plan phase | After the last push of the phase, after the quality step and any file-size decision, before the issue batch and techdocs | The last pushed SHA |
+| Plan end | After the final verify, before the `## Issue closes` write and the plan-end batch | Reuse a green row for the last pushed code SHA; status-check every `watching`/`timed out` row; the end-of-plan ledger/docs commit is not watched |
+| Mini-plan | At its plan end, after verify and push | The pushed SHA |
+
+No watch in `--no-commit`, and no watch when exec-plan did not push. A trivial task and standalone
+`git-commit` pushes are never watched.
+
+The plan ledger gains `## CI watches` with one row per full SHA and the seven states. The phase,
+plan, and session summaries carry `CI: <commit> <result>`. A red (ours) result stops forward
+progress, adds one `Fix CI:` task to the current phase, and gets one automatic fix and one new
+watch; the task is marked `[x]` after local verification and then committed/pushed, so the normal
+two-stage rule is not inverted. A second red pauses; commit-only, skip, or no-commit leaves the fix
+unpushed and pauses. An unrelated failure becomes a `bug` candidate; an infrastructure failure is a
+warning. The fix, candidate, and log rules are in the shared protocol.
 
 ## Resolve the plan path first (layout-aware)
 
@@ -145,11 +238,15 @@ summary template. The essentials:
 
 ### Step 1 — Load the plan
 
-1. Read `plans/$ARGUMENTS/99-execution-plan.md`.
+1. Read `plans/$ARGUMENTS/99-execution-plan.md`. An old plan with a single `**Verify**` line
+   uses that line as the gate command; with a map, derive the task command, otherwise it serves
+   both.
 2. Find incomplete tasks — both `[ ]` and implemented-but-unverified `[~]`; read supporting specs
    in `plans/$ARGUMENTS/`.
 3. Determine the starting point: a `[~]` task is resumed first (re-verify, then promote or keep
    fixing); otherwise the first `[ ]` task.
+   After a context compaction, re-read `99-execution-plan.md` and `05-findings.md` before the
+   next action; trust their marks and rulings over the summary.
 4. If the plan is missing/empty/already complete, **STOP** — see the load table in
    [execution-protocol.md](execution-protocol.md). Generally suggest the make-plan skill.
 
@@ -167,22 +264,31 @@ For each task, in order:
    challenge, show the full visible stop packet, and wait for explicit user approval before adding
    the larger machinery. Auto-design cannot approve it. Otherwise implement the task following the
    technical specs in `plans/$ARGUMENTS/`.
-2. **🚨 Immediately update `99-execution-plan.md`** — completion marks are **two-stage**: mark the
-   task `[~]` with an implemented-timestamp in its phase task list (or, in a pre-3.3.0 plan, in
-   the Master Progress Checklist — see the protocol's dual-format detection) and bump the Progress
-   counter / Last Updated stamp as soon as implementation finishes (crash-safe), promote it to
-   `[x]` only after its verification passes. A task never shows `[x]` with a failing verify.
+2. **🚨 Immediately update `99-execution-plan.md`** — completion marks are **two-stage**: as soon
+   as implementation finishes (crash-safe), run
+   `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_plan.py" mark --plan <plan-dir> --task <id> --state implemented`;
+   promote with `--state done` only after its verification passes. One `mark` call sets the
+   checkbox and timestamped status suffix, refreshes the Progress header and Last Updated stamp,
+   and prints the progress bar — no separate `date`, hand edit, or progress-bar step. A task never
+   shows `[x]` with a failing verify. The same call serves a pre-3.3.0 plan, whose Master
+   Progress Checklist lines are its counted task lines.
 
    - **Report progress** — when the `codeops_progress` tool is available — at the transition
-     points in [execution-protocol.md](execution-protocol.md) §Progress Reporting; a failed or
-     missing report never blocks any step.
+     points in [execution-protocol.md](execution-protocol.md) §Progress Reporting — the
+     implemented and blocked reports in the same step as their `mark` call (parallel tool calls),
+     the verified report after `mark --state done` prints its counts; a failed or missing report
+     never blocks any step.
 
-3. **Verify** — run your project's verify command (from the project's AGENTS.md, or detected
-   project conventions), output captured per the protocol's **Verify-output capture rule**
-   (PASS one-liner; on failure the last 50 log lines + log path). Pass → promote `[~]` → `[x]`;
-   fail → fix and re-verify (mark stays `[~]`). Immediately after every `[x]` promotion, run the
-   protocol's read-only progress-bar command for the selected plan and show its exact output in the
-   next commentary update. Only `[x]` contributes to the displayed completion count.
+3. **Verify** — run the task command: the plan's `**Task verify**` line, or the map's `task`
+   gate with `--baseline <phase-tree>` and `--include <spec-file>` for the plan's declared spec
+   file(s). With neither, run the plan's `**Verify (gate)**` command, or the project's full verify
+   (from AGENTS.md or detected conventions), output captured per the protocol's
+   **Verify-output capture rule** (PASS one-liner; on failure
+   the last 50 log lines + log path). A changed path outside the phase's expected modification
+   set, or a shared/config/test-infrastructure change, forces the full gate. Pass → `mark
+   --state done` (it prints the progress bar; show that exact line in the next commentary update);
+   fail → fix and re-verify (the task stays `[~]`). Only `[x]` contributes to the displayed
+   completion count.
 4. **Commit** per the active commit mode (see [commit-modes.md](commit-modes.md)) — the commit
    gate keys off `[x]`.
 5. **Techdocs check (after each phase):** if the phase introduced architectural changes and
@@ -215,7 +321,8 @@ For each task, in order:
 
 1. Finish the current task before stopping.
 2. **🚨 First, update `99-execution-plan.md`** with all completed tasks (before anything else).
-3. Run the verify command.
+3. Run the task command when the plan is not complete and the session stops inside a phase;
+   run the full gate at plan completion or a phase boundary.
 4. Handle the commit per the active commit mode.
 5. Report a session summary (must state `Execution Plan Updated: ✅`). Template in
    [execution-protocol.md](execution-protocol.md).
@@ -261,7 +368,9 @@ before verify/commit/next): set the RD/task row to `Executing` (🔄) on start, 
 completion, and `Blocked` (⛔) with a nested `↳ DEF-n` sub-row when a blocking dependency is
 discovered. **Nested layout:** after each per-feature transition, **cascade** to the portfolio
 `codeops/00-roadmap.md` (re-roll that feature's row) before proceeding — per the roadmap skill's
-cascade mandate. If no roadmap exists, these hooks are inert.
+cascade mandate. Roadmap rows change only at these plan-level transitions and at phase
+boundaries — never per task (`mark` keeps the plan's own counters current). If no roadmap exists,
+these hooks are inert.
 
 ## Error handling
 
@@ -270,12 +379,17 @@ Brief rules for verification failure, plan deviation, and mid-task interruption 
 
 ## Post-completion hooks (all tasks done)
 
-1. Handle the end-of-plan commit per the active commit mode (see [commit-modes.md](commit-modes.md)).
-2. **Techdocs:** if techdocs exist, do a comprehensive update via the techdocs skill; otherwise
+1. **Finish the CI watch, write `## Issue closes`, then show the plan-end issue batch** after the
+   final verify when the plan is complete (see [execution-protocol.md](execution-protocol.md)
+   §CI watch points and §Issue capture points). The watch covers the last pushed code SHA; the
+   end-of-plan ledger/docs commit is not watched.
+2. Handle the end-of-plan commit per the active commit mode (see [commit-modes.md](commit-modes.md));
+   in ask-commit it carries the CI and close ledger written in step 1.
+3. **Techdocs:** if techdocs exist, do a comprehensive update via the techdocs skill; otherwise
    ask whether to create them.
-3. **Re-analyze:** ask whether to re-analyze the project and update the project's AGENTS.md via
+4. **Re-analyze:** ask whether to re-analyze the project and update the project's AGENTS.md via
    the `analyze-project` skill.
-4. **Roadmap:** set the RD row to `Done` via the roadmap skill if a roadmap exists.
+5. **Roadmap:** set the RD row to `Done` via the roadmap skill if a roadmap exists.
 
 ## Conventions
 
@@ -288,8 +402,29 @@ Brief rules for verification failure, plan deviation, and mid-task interruption 
   [../../_shared/workspace-hygiene.md](../../_shared/workspace-hygiene.md) and report
   `Cleanup: done` in the session summary.
 
+
+## Deliver invocation wiring (exec-plan)
+
+An all-`[x]` plan invoked by deliver with missing plan-end completion evidence runs the idempotent
+plan-end hooks (final verify if not recorded for the verified head, CI closure/status, `## Issue
+closes`, candidate batch override, outcome follow-up, roadmap) instead of the "already complete"
+stop. Keep the normal all-`[x]` stop for non-deliver callers.
+
+Pauses use the question tool and return the shared pending-question record to deliver (classify:
+answered/inline applies, non-interactive decision → park, non-interactive routine → skip/list,
+non-interactive failure → stop, interactive cancellation → re-ask/stop locally). Wire the existing
+post-completion hooks to `kind: "routine"` records (`exec-plan/techdocs`,
+`exec-plan/analyze-project`) so non-interactive runs skip/list them while TUI asks them inline.
+Keep the normal-mode chat wording intact; the shared protocol owns the pause routing rules.
+
+The completion evidence bullets, blocked task notes/restoration, candidate override, CI override
+reference, spec-first Red verify rule, and Refs wording live in
+[execution-protocol.md](execution-protocol.md) and [commit-modes.md](commit-modes.md).
+
 > **Workspace hygiene (non-negotiable):** put every temporary artifact this run creates in
-> `$CODEOPS_TMPDIR` (fallback: the OS temp directory), never in the repository, and delete them
+> the validated `$CODEOPS_TMPDIR` in the owning worktree's `codeops/tmp/<runtime-id>/`.
+> Without ready runtime scratch, warn, continue output-only work and report file-backed steps
+> unavailable; do not select an OS-temp fallback. Delete them
 > all before reporting completion. Never delete user files, versioned artifacts, worktrees, or
 > another session's temporary files. Full rules:
 > [_shared/workspace-hygiene.md](../../_shared/workspace-hygiene.md).

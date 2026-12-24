@@ -1,26 +1,33 @@
 {
   "schema": 1,
   "source": "opencode-codeops",
-  "version": "2.2.1",
-  "installedAt": "2026-10-15T22:57:43.979Z",
+  "version": "5.3.0",
+  "installedAt": "2026-12-21T20:09:07.901Z",
   "skills": [
     "analyze-agents",
     "analyze-project",
+    "assess-file-size",
     "clean-comments",
+    "deliver",
     "exec-plan",
     "git-commit",
-    "github-issues",
     "grill-me",
+    "issues",
     "make-plan",
     "make-requirements",
+    "organize-tests",
     "outcome-review",
     "preflight",
     "retro-requirements",
     "roadmap",
     "setup-codeops",
+    "setup-repo",
     "setup-routing",
     "techdocs",
     "upgrade-plan"
   ],
-  "shared": ["_shared", "references"]
+  "shared": [
+    "_shared",
+    "references"
+  ]
 }

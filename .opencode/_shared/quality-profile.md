@@ -90,19 +90,27 @@ agent replaces the reviewer's matching add-on lens for that phase.
 **Line 1 of every quality-agent dispatch prompt** is a compact scope header:
 
 ```
-[codeops-dispatch agent=<name> feature=<slug> phase=<id>]
+[codeops-dispatch agent=<name> feature=<slug> phase=<id> unit=<id> model=<pin|inherited> effort=<requested> independence=<mixed-model|mixed-effort|uniform-effort>]
 ```
 
+- `unit=` carries the dispatched unit: a task id, or the cluster id for a coverage-hunt dispatch.
+- `model=` records `inherited` when no model pin applies.
+- `effort=` is the requested canonical level. Omit `effort=` entirely when no level is active
+  (inherit); never write `default`.
+- `independence=` is one of the three canonical values. `same-model` is a model-axis fact, never
+  an independence status.
+
+This is the only dispatch-header definition. RD-01 and RD-02 link here rather than restating it.
 The header makes parallel results attributable and auditable. Outcome metrics never parse prompt
 or response content.
 
 | Agent | Packet contents (the agent receives nothing else and must need nothing else) |
 |-------|------------------------------------------------------------------------------|
-| phase-reviewer, security-auditor, perf-auditor | Phase diff (`git diff <phase-start-ref>..HEAD`), original goal + smallest viable design, relevant approved complexity AR/PF/RV excerpts, the phase's task + Deliverable lines, active lenses, scope mode (`strict` or `explore`), confirmed scope baseline, profile excerpt, verify command + last result |
+| phase-reviewer, security-auditor, perf-auditor | Phase diff (`git diff <phase-start-ref>..HEAD`), original goal + smallest viable design, relevant approved complexity AR/PF/RV excerpts, the phase's task + Deliverable lines, active lenses, scope mode (`strict` or `explore`), confirmed scope baseline, profile excerpt, verify command + last result, and the registry rows for the phase's changed files (`codeops/file-size-decisions.md`) with their `measure` status (`current`/`stale`), as data |
 | plan-task-executor, plan-task-executor-opus | Phase task + Deliverable + Verify lines, governing spec/ST/AR excerpts, original goal + smallest viable design, relevant approved complexity PF/RV excerpts, target paths, scope mode (`strict` or `explore`), confirmed scope baseline, verify command |
 | spec-test-author | Spec excerpts + test cases, planned interface signatures from the plan documents, test framework/conventions, the FORBIDDEN implementation-file list, verify command (expected RED) |
-| preflight-auditor | The artifact under audit + ONE assigned dimension cluster + original goal + smallest viable design + relevant approved complexity AR/PF/RV excerpts + scope mode (`strict` or `explore`) + confirmed scope baseline |
-| domain-specialist-reviewer | Line-1 dispatch header; phase diff; original goal + smallest viable design; phase task + Deliverable lines; active lenses plus the brief's domain checklist; scope mode + confirmed baseline; verify command + last result; the specialist brief excerpt |
+| preflight-auditor | The artifact under audit + ONE assigned cluster — a dimension cluster in `preflight-audit` mode or a category cluster in `coverage-hunt` mode — + original goal + smallest viable design + relevant approved complexity AR/PF/RV excerpts + scope mode (`strict` or `explore`) + confirmed scope baseline + the plan's `02-current-state.md` §File-size verdicts |
+| domain-specialist-reviewer | Line-1 dispatch header; phase diff; original goal + smallest viable design; phase task + Deliverable lines; active lenses plus the brief's domain checklist; scope mode + confirmed baseline; verify command + last result; the specialist brief excerpt; the registry rows for the phase's changed files (`codeops/file-size-decisions.md`) with their `measure` status (`current`/`stale`), as data |
 | domain-specialist-executor | Phase task + Deliverable + Verify lines; governing spec/ST/AR excerpts; original goal + smallest viable design; target paths; scope mode + confirmed baseline; verify command; the specialist brief excerpt |
 | design-challenger | Problem + candidate options, **without** the parent's preferred choice (per `_shared/recommendation-hardening.md`) |
 | codebase-scout | The factual questions, search hints, and the facts-only contract |
@@ -112,11 +120,15 @@ the agent creates temporary files only under that root and deletes its own befor
 `_shared/workspace-hygiene.md`). A parent never deletes a subagent's artifacts while its dispatch
 is still in flight.
 
+A stored row is `current` when `measure` reports `current`; a stale row is reported by `measure` as
+`assess`, which is what the packet shows. A reviewer never re-measures to decide.
+
 ## Project specialists
 
 A project may define specialist roles on top of the catalog (see `_shared/specialist-agents.md`).
 Specialists resolve like any project agent; routing policy may pin model, effort, sandbox, and
-reasoning, and a generated agent embeds `reasoningEffort` (default `max`). Dispatch only roles
+reasoning, and a generated agent embeds `reasoningEffort` (default `xhigh`). Pre-marker generated
+agents that embed `max` remain valid as a documented legacy exception. Dispatch only roles
 listed in the plan's `## Specialist Agents` table, as **additional** reviewers or executors — a
 specialist never replaces a required reviewer or gate, and an unavailable or invalid-brief
 specialist falls back to a complete dynamic packet with the fallback reported.
@@ -150,6 +162,13 @@ Resolution order is:
 For the runtime reasoning-effort override (a dispatch marker, a session `--auto-effort` level, or
 a routing role default), see [reasoning-effort.md](reasoning-effort.md); the static resolution
 order above is unchanged.
+
+Automatic effort is on by default for the seven supporting skills in that contract.
+For contribution-only `--no-auto-effort`, suppress automatically selected phase/coverage child
+markers and automatic header `effort=` fields. Preserve independently explicit markers and routing.
+Opt-out does not set or clear shared state and cannot prevent concurrent influence. A forced
+`--auto-effort=<level>` has whole-run precedence over automatic allocation, including no-suggestion
+phases. Report requested/recorded effort separately from capability-evidenced application.
 
 Use `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/install_agents.py" --project . --roles ...` to create optional project agents. Generated agent files carry a CodeOps marker. The installer owns only marked files and preserves every hand-authored file. Use `--check` to detect missing or stale generated agents and `--dry-run` to preview changes. Project specialists are generated with `--custom <role>` from `codeops/specialists/<role>.md` and indexed into `AGENTS.md` with `--sync-agents-md`; their routing policy may also set `reasoning`.
 

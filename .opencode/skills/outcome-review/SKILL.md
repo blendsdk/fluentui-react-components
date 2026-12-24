@@ -1,6 +1,9 @@
 ---
 name: outcome-review
-description: Review local CodeOps outcome evidence to improve workflow quality without uploading project content. Use for CodeOps retrospective, workflow metrics, escaped findings, rework analysis, planning accuracy, or project process review. Separates plugin-level problems from project-specific configuration and recommends only evidence-backed changes.
+description: >-
+  Use when the user wants a retrospective on CodeOps workflow quality from local outcome evidence —
+  CodeOps retrospective, workflow metrics, escaped findings, rework analysis, planning accuracy,
+  project process review. Not for auditing a plan or requirements (use preflight).
 ---
 
 # CodeOps outcome review
@@ -36,7 +39,9 @@ Never upload or quote project content from the outcome store.
 ---
 
 > **Workspace hygiene (non-negotiable):** put every temporary artifact this run creates in
-> `$CODEOPS_TMPDIR` (fallback: the OS temp directory), never in the repository, and delete them
+> the validated `$CODEOPS_TMPDIR` in the owning worktree's `codeops/tmp/<runtime-id>/`.
+> Without ready runtime scratch, warn, continue output-only work and report file-backed steps
+> unavailable; do not select an OS-temp fallback. Delete them
 > all before reporting completion. Never delete user files, versioned artifacts, worktrees, or
 > another session's temporary files. Full rules:
 > [_shared/workspace-hygiene.md](../../_shared/workspace-hygiene.md).

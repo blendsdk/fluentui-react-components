@@ -6,9 +6,10 @@ This is the **single source of truth** for where CodeOps artifacts live. It is a
 reference document, **not a skill** — it lives at the **plugin root** in `_shared/` (deliberately
 **outside** `skills/`), so the plugin loader, which treats each `skills/<dir>` as a skill, never
 meets a `SKILL.md`-less directory. Every layout-aware skill (`roadmap`, `make-requirements`,
-`make-plan`, `exec-plan`, `preflight`, `upgrade-plan`, `retro-requirements`, `techdocs`) **links here** (as
-`../../_shared/layout-convention.md`) for path resolution and ID rules instead of hardcoding
-paths. Change the layout in one place: here.
+`make-plan`, `exec-plan`, `preflight`, `upgrade-plan`, `retro-requirements`, `techdocs`, `deliver`)
+**links here** (as `../../_shared/layout-convention.md`) for path resolution and ID rules instead
+of hardcoding paths. Deliver resolves flat and nested plan folders, registers, and the nested
+feature before branch or file changes. Change the layout in one place: here.
 
 CodeOps supports two layouts. A repo is in exactly one of them, decided by a single marker file.
 
@@ -20,7 +21,7 @@ CodeOps supports two layouts. A repo is in exactly one of them, decided by a sin
 1. If codeops/.codeops.yml exists AND it declares `codeopsLayout: nested`
        → NESTED layout. Resolve all artifact paths under codeops/features/<feature>/…
 2. Otherwise (no marker, or a malformed/incomplete marker)
-       → FLAT layout (the pre-3.0.0 behavior, unchanged). Surface a warning if a marker
+       → FLAT layout (the original behavior, unchanged). Surface a warning if a marker
          exists but is malformed, then proceed as flat — never crash.
 3. In NESTED layout, <feature> is the target feature, which the skill ASKS the user to
        confirm/choose — it never silently guesses (see "Feature targeting" below).
@@ -50,6 +51,7 @@ fi
 | Portfolio roadmap | *(n/a)* | `codeops/00-roadmap.md` |
 | Staged AGENTS.md notes | *(n/a)* | `codeops/features/<f>/AGENTS.notes.md` |
 | Specialist briefs | `codeops/specialists/<role>.md` (project-level) | `codeops/specialists/<role>.md` (project-level) |
+| File-size registry | `codeops/file-size-decisions.md` (project-level) | `codeops/file-size-decisions.md` (project-level) |
 | Ambiguity register | `requirements/00-ambiguity-register.md` or `plans/<plan>/00-ambiguity-register.md` | the same file, under the feature |
 | Scope-expansion register | See the target-qualified rules below | the same target-qualified filename, under the feature |
 | Task mini-plan | `plans/<task-slug>/99-execution-plan.md` | `codeops/features/<f>/plans/<task-slug>/99-execution-plan.md` |
@@ -58,6 +60,13 @@ fi
 In nested layout, a feature's inner directories are created **lazily** — only when that
 feature's first RD, plan, or task is written. The marker and the (possibly empty) portfolio
 roadmap are the only things `setup-codeops` creates up front.
+
+### Config `artifacts`
+
+The config `artifacts` is informational: the marker above is authoritative. The mapping is
+`nested → {"layout": "nested", "root": "codeops"}` and `flat → {"layout": "flat", "root": "."}`.
+`scaffold.md`, `migration.md`, and `analyze-project` cite this mapping instead of copying it;
+`scripts/codeops_config.py` reads the marker and applies the same mapping when it creates a config.
 
 Specialist briefs are **project-level in both layouts**: a specialist describes a project-wide
 domain or capability, so it is never scoped to one feature. The flat-to-nested migration leaves
@@ -174,20 +183,30 @@ Is this a new cohesive capability with real requirements?
   ├─ yes → FEATURE: make-requirements (RD) → make-plan → exec-plan
   └─ no  → TASK (T-NN):
             ├─ trivial     → a roadmap row + the commit; NO plan document
-            └─ non-trivial → a single mini-plan, then exec-plan runs it
+            └─ non-trivial → a single mini-plan (or the full-plan variant when built from issues),
+                             then exec-plan runs it
 ```
 If it is genuinely unclear, ask — never silently default to the heavy pipeline.
 
 **Where a task lives**
 
 - *Flat layout* → a mini-plan at `plans/<task-slug>/99-execution-plan.md` (plus a roadmap row if
-  `plans/00-roadmap.md` exists; a trivial task with a roadmap is just the row + commit).
+  `plans/00-roadmap.md` exists; a trivial task with a roadmap is just the row + commit). A full
+  plan built from issues uses the flat `T-NN` sequence and the full-plan variant.
 - *Nested, belongs to a feature* (e.g. a bug in billing) → a `T-NN` row in
-  `codeops/features/billing/00-roadmap.md`.
+  `codeops/features/billing/00-roadmap.md`, using the next per-feature `T-NN`. An issue-built full
+  plan uses the full-plan variant.
 - *Nested, standalone / cross-cutting* → a `T-NN` row in `codeops/features/_maintenance/00-roadmap.md`.
   `_maintenance/` is a **normal feature folder** (same `00-roadmap.md` + `plans/`, rolls up into
   the portfolio), created **lazily** on the first standalone task. It simply tends to hold tasks
   rather than RDs.
+
+**Full-plan variant**
+
+A full plan built from issues keeps the full plan stages
+`Plan Created → Plan Preflighted → Executing → Done`, in the flat layout and the nested layout. Its
+title is `T-NN — <plan name> (gh:12, gh:15)`, and the row links the plan through the Plan column,
+not through `Implements`.
 
 **Ceremony by size**
 
@@ -196,8 +215,10 @@ If it is genuinely unclear, ask — never silently default to the heavy pipeline
   `plans/<task-slug>/99-execution-plan.md`; nested:
   `codeops/features/<f>/plans/<task-slug>/99-execution-plan.md`) — execution doc only: objective,
   a short task checklist, and a verify line. **No RD, no 00–07 doc set, no Zero-Ambiguity Gate.**
+  This rule covers ordinary tasks; an issue-built full plan uses the full-plan variant above.
 
 **Task lifecycle** — a compact subset of the stage machine: `⬜ Backlog → 🔄 Executing → ✅ Done`
-(plus `⛔ Blocked` / `⏸️ Deferred` overlays). Tasks never use the RD/Plan-Preflight stages.
+(plus `⛔ Blocked` / `⏸️ Deferred` overlays). Tasks never use the RD/Plan-Preflight stages, except
+the issue-built full-plan variant above.
 Specification-first ordering still applies *when a task warrants tests* (e.g. a bugfix gets a
 regression test); a trivial doc/config tweak may not.

@@ -6,6 +6,11 @@ Run this before finalizing the plan documents. The **Specification-First Testing
 - [ ] All requirements captured
 - [ ] All affected components identified
 - [ ] All scope decisions documented
+- [ ] Plans that carry a `Reasoning` suggestion record the requested level; the runtime artifacts
+      disclose `requested→applied` effort and the independence status, and omit effort when no
+      level is active
+- [ ] The plan carries a `## Planning Coverage` map (or records the `--no-coverage-hunt` opt-out)
+      with the RD-01 columns, `<completed>/<total>` summary, freshness line, and source note
 - [ ] All dependencies mapped
 - [ ] The `## Specialist Agents` outcome is recorded in `00-index.md` (candidate or `None` with evidence)
 - [ ] Every planned item traces to the confirmed scope baseline or a user-kept `SE-*` entry
@@ -16,6 +21,9 @@ Run this before finalizing the plan documents. The **Specification-First Testing
       or has an explicitly user-approved `Technical (complexity escalation)` AR entry
 - [ ] No complexity escalation relies on silence, generic recommendation acceptance,
       `--auto-design`, a finding ruling, or permission to apply fixes as approval
+- [ ] Every split task cites a `split` verdict and its ambiguity-register row; every touched
+      existing file over the size signal (or over a project AGENTS.md maximum) was judged
+      (`02-current-state.md` §File-size verdicts)
 
 ## ✅ Granularity
 - [ ] Each task is one reviewable change: 1-3 files, ~50-150 lines, immediately testable
@@ -44,6 +52,10 @@ Run this before finalizing the plan documents. The **Specification-First Testing
 - [ ] Spec test tasks reference ST-cases from `07-testing-strategy.md`
 - [ ] Spec test and impl test files use separate naming conventions (`*.spec.test.*` and `*.impl.test.*`)
 - [ ] A red-phase verification task exists in the execution plan (verify spec tests fail before implementation)
+- [ ] `07-testing-strategy.md` carries the optional `Test slices` table, or records `N/A — full verify only`
+- [ ] Every ST-case maps to a test slice or a validated scoped command
+- [ ] Every slice has a task-tier test and a release/acceptance group or recorded acceptance reason
+- [ ] The full gate command is recorded; a `**Task verify**` command, when present, proved a nonzero test count
 
 ## ✅ No Dead Code
 - [ ] No unused parameters (except interface contracts, overrides, and framework-required signatures)

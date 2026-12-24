@@ -1,17 +1,10 @@
 ---
 name: roadmap
 description: >-
-  Tracks features across their lifecycle in a live, per-repo roadmap — every RD, plan, and task and
-  the lifecycle stage each is in. Layout-aware: a single plans/00-roadmap.md in flat layout, or a
-  two-tier per-feature + portfolio roadmap under codeops/ in nested layout. Use when the user says
-  "roadmap", "make_roadmap", "update_roadmap", "review_roadmap", "show_roadmap", "archive_roadmap", or
-  "compact_roadmap". Covers six actions: make_roadmap (create + seed rows from disk),
-  update_roadmap (re-infer stages, sync to disk, cascade to the portfolio), review_roadmap
-  (read-only health check for drift/broken links), show_roadmap (read-only status overview —
-  progress, stages, and next steps), archive_roadmap (move a completed feature to the archive), and
-  compact_roadmap (slim a bloated roadmap: strip the legacy Notes log and trim fat cells). Detects
-  the action from the user's phrasing or arguments and branches. The roadmap is the cross-session
-  derived cross-session summary at the RD/plan altitude.
+  Use when the user wants to create, update, review, show, archive, or compact the per-repo roadmap
+  of RDs, plans, and tasks and their lifecycle stages — "roadmap", "make_roadmap", "update_roadmap",
+  "review_roadmap", "show_roadmap", "archive_roadmap", "compact_roadmap", "show the roadmap", "where
+  do things stand". Not for planning a feature (use make-plan) or for GitHub issues (use issues).
 ---
 
 # roadmap — Live Feature-Set Roadmap Keeper
@@ -90,12 +83,22 @@ The full stage-transition map (which lifecycle events advance which rows, and wh
 skill fires each hook) is in [stage-hooks.md](stage-hooks.md) — read it when wiring
 or reasoning about transitions.
 
-## Task rows (nested layout)
+## Task rows (both layouts)
 
-A feature's roadmap also tracks **lightweight tasks** (`T-NN`) beside its RD rows. A task uses the
-compact lifecycle `⬜ Backlog → 🔄 Executing → ✅ Done` (with `⛔`/`⏸️` overlays) and never the
-RD/Plan-Preflight stages. A trivial task is a row with no RD and no plan link; a non-trivial task
-links a single mini-plan. `T-NN` and `RD-NN` are separate per-feature namespaces (no collisions).
+A roadmap also tracks **lightweight tasks** (`T-NN`) beside its RD rows. In the nested layout, a
+task uses the next per-feature `T-NN`; in the flat layout it uses the tracker's flat `T-NN`
+sequence. `T-NN` and `RD-NN` are separate namespaces (no collisions).
+
+A `T-NN` row has two variants:
+
+- **Mini-plan:** the compact lifecycle `⬜ Backlog → 🔄 Executing → ✅ Done` (with `⛔`/`⏸️`
+  overlays). A trivial task is a row with no plan link.
+- **Full plan built from issues (full-plan variant):** the full plan stages
+  `Plan Created → Plan Preflighted → Executing → Done`. The title is
+  `T-NN — <plan name> (gh:12, gh:15)`, and the row links the plan through the Plan column, not
+  through `Implements`. Unless the user asks for a separate `T-NN` row, a mixed RD+issue plan
+  keeps its RD row. T rows never count toward RD progress.
+
 Full task model + routing: [../../_shared/layout-convention.md](../../_shared/layout-convention.md).
 
 ## Two governing rules (apply to every action)
@@ -383,7 +386,9 @@ only facts you can read — do not invent settings.
 ---
 
 > **Workspace hygiene (non-negotiable):** put every temporary artifact this run creates in
-> `$CODEOPS_TMPDIR` (fallback: the OS temp directory), never in the repository, and delete them
+> the validated `$CODEOPS_TMPDIR` in the owning worktree's `codeops/tmp/<runtime-id>/`.
+> Without ready runtime scratch, warn, continue output-only work and report file-backed steps
+> unavailable; do not select an OS-temp fallback. Delete them
 > all before reporting completion. Never delete user files, versioned artifacts, worktrees, or
 > another session's temporary files. Full rules:
 > [_shared/workspace-hygiene.md](../../_shared/workspace-hygiene.md).

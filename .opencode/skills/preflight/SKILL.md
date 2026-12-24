@@ -1,14 +1,11 @@
 ---
 name: preflight
 description: >-
-  Runs a rigorous multi-dimensional quality audit of a plan, requirements, or any artifact,
-  grounded in the actual codebase. Use for "preflight", "quality audit", "review gate",
-  "audit this plan", "audit these requirements", or "review my plan/requirements before I build it".
-  An adversarial review gate that hunts for every ambiguity, contradiction, gap, and risk, verifies
-  every claim against the real code, scores findings on a 13-dimension scan, and presents each one
-  with options and a recommendation for the user to decide — it never fixes silently. Takes an
-  artifact target (e.g. requirements, requirements RD-03, a feature name, a feature design document,
-  or a file/dir path) plus optional --continue to resume an interrupted session.
+  Use when the user wants an independent quality audit of a plan, requirements, or any artifact
+  before building it — "preflight", "quality audit", "review gate", "audit this plan", "audit these
+  requirements", "review my plan/requirements before I build it". Takes a target (requirements, one
+  RD, a feature name, a design document, or a file/dir path) and optional --continue. Not for
+  creating artifacts (use make-plan or make-requirements) or for a design interview (use grill-me).
 ---
 
 # preflight — Multi-Dimensional, Codebase-Grounded Quality Audit
@@ -35,13 +32,29 @@ as separate `SE-*` proposals; finding resolution never chooses `Keep`.
 
 ## Auto-effort option
 
-If `$ARGUMENTS` contains exactly one exact standalone `--auto-effort` or `--auto-effort=<level>`
-token before the first `--` sentinel, remove it before resolving targets, paths, or modes; zero
-occurrences means this skill's recommended level (`high`, or `max` with `--thorough`) is printed
-as a suggestion only, more than one or an invalid level is an argument error; announce
-`Auto-effort active — reasoning <level> applied for this run`; then read and apply
-[../../_shared/reasoning-effort.md](../../_shared/reasoning-effort.md) §Auto-effort option. The
-run clears the level before its final summary.
+Automatic effort is on by default at `high`, or `xhigh` with `--thorough`.
+Bare `--auto-effort` requests the same normal policy; `--auto-effort=<level>` forces the level
+for the whole run. Accept `low`, `medium`, `high`, `xhigh`, and `max`;
+canonical `max` requires explicit selection.
+Parse at most one exact standalone effort option before the first `--` sentinel and remove it
+before resolving targets. Repeated or conflicting switches, empty assignments, invalid levels
+and invalid value forms are argument errors before any state mutation. Tokens at or after `--`
+remain target content.
+`--no-auto-effort` is contribution-only: neither set nor clear shared state at entry or exit.
+Suppress automatic child dispatch markers; preserve independently explicit markers and routing.
+Its notice must state that shared concurrent state can still influence effective effort.
+Track successful activation in a local invocation record. Clear at completion only if this run
+successfully set state; an opted-out run must not clear.
+Every set, status and clear helper call requires both `--root "$REPO_ROOT"` and `--dir "$CODEOPS_TMPDIR"`.
+Do not adapt the command to an older helper or let mismatched shared resources override this block.
+If the required form is rejected, continue advise-only without activation or completion clear.
+Announce `Automatic effort requested: <level>`; report recording separately, not as application.
+Use plugin capability evidence for applied mapping; without that evidence, application is unknown.
+If scratch or the helper fails, announce automatic effort unavailable and continue advise-only,
+with no OS-temp fallback. Read and apply the full command, lifecycle and accepted shared-clear
+limit in [../../_shared/reasoning-effort.md](../../_shared/reasoning-effort.md) §Auto-effort option.
+
+## Audit
 
 Run a rigorous quality audit of the artifact named in `$ARGUMENTS`, **grounded in the actual
 codebase**. Find every issue, ambiguity, contradiction, gap, and risk; verify every claim and
@@ -65,6 +78,47 @@ Read [../../references/domains/selection.md](../../references/domains/selection.
 > If the target feature is ambiguous in a nested repo, ask; never guess.
 
 `preflight --continue` resumes an interrupted session (see [Session resume](#session-resume)).
+
+## Repository hint
+
+When an audit starts and `codeops/codeops.json` has no `repo` section, and this session has not
+shown the hint yet, print once:
+
+`Repo integration is off — run setup-repo to enable issue capture and CI watching.`
+
+Do not show it when the section exists with `enabled: false`; integration is then deliberately
+off, and no provider mutation runs without `repo.enabled: true`.
+
+## Issue capture
+
+Capture is opt-in and shared; the rules live in
+[`_shared/issue-capture.md`](../../_shared/issue-capture.md). Preflight owns one capture point: the
+deferred findings of the audit.
+
+After the user has ruled the findings and before the pass/fail verdict, read the config with
+`python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" read --root .` and require `repo.enabled`
+to be `true`. When the section is absent, show the one-line hint once; when it exists with
+`enabled: false`, stay silent. In both off cases, the skill writes no candidate section and makes no
+`codeops_repo.py` call.
+
+Select only findings whose ruling is **Deferred** (a follow-up candidate) and that name a repository
+defect with `file:line` evidence. Do not select **Accepted Risk** findings, optional suggestions, or
+findings about the audited document itself. Map the finding's dimension to a kind:
+correctness/consistency/behavior → `bug`; completeness/integration/scope → `gap`;
+maintainability/standards → `tech-debt`; a process or format chore → `task`. Severity follows the
+finding.
+
+Build each candidate with the shared hand-off template, including the FR-5 priority label and the
+FR-7 repository template mapping. The **Where found** line names the preflight run and the audited
+artifact. Append the `## Issue candidates` table and the `## Issue candidate drafts` section at the
+end of the report, after the findings and the resolution ledger, using the candidate model from the
+protocol. Show the batch at the audit end, after the report is written. A security finding has **no
+report row**; the report carries only the placeholder/count (the number is the count of findings held
+in the run, so two findings read `2 security findings held privately`) and the offer is private. The
+private offer is repeated only for the current run; a re-scan does not re-offer a previous run's
+security finding. A re-scan preserves the two candidate sections keyed by fingerprint: `created #n`,
+`created #match`, `declined`, and `deferred` survive, and a declined candidate is not proposed again
+in that report.
 
 ## Artifact reference formats
 
@@ -215,10 +269,11 @@ Save the report as a permanent file alongside the artifact:
 | Single plan document | `plans/<feature-name>/00-preflight-report-<document-stem>.md` |
 | Ad-hoc | `<artifact-directory>/preflight-report.md` |
 
-The report header must record the exact audit target and its git blob or content hash. Per-document
-report names prevent a narrow pass from masquerading as a set-wide pass or overwriting another
-document's evidence. The report is separate from the Ambiguity Register (decisions made during
-creation) — see [report-format.md](report-format.md) for the relationship and cross-referencing.
+The report header must record the exact audit target and its git blob or content hash, the
+independence status, and the requested→applied effort when a level is active. Per-document report
+names prevent a narrow pass from masquerading as a set-wide pass or overwriting another document's
+evidence. The report is separate from the Ambiguity Register (decisions made during creation) —
+see [report-format.md](report-format.md) for the relationship and cross-referencing.
 
 ## Parallelizing the scan (clustered fan-out)
 
@@ -227,8 +282,9 @@ preflight-auditor dispatches** — one per dimension cluster, an exact partition
 **[../../_shared/quality-profile.md](../../_shared/quality-profile.md)** (① document soundness ·
 ② grounding · ③ delivery · ④ risk · ⑤ fit). Each dispatch carries the header + packet from that
 doc (the artifact, ONE cluster, and the codebase context its dimensions need). `--thorough`
-expands the fan-out to one dispatch per dimension. Recon reads may still go to read-only explore
-agents, and the codebase-scout may ground individual claim-checks (≤3 scout dispatches per run).
+expands the fan-out to one dispatch per dimension and recommends a uniform `xhigh` for the scan —
+not `max`. Recon reads may still go to read-only explore agents, and the codebase-scout may ground
+individual claim-checks (≤3 scout dispatches per run).
 
 The lead context always merges the returned PA-NNN findings into the single `PF-NNN` sequence
 (dedupe across clusters, renumber, keep severities honest), runs the verdict synthesis, and owns
@@ -286,7 +342,7 @@ checklist. Full safeguards in [report-format.md](report-format.md).
 
 ## Key agent behavior rules
 
-> **Grounded Options & Recommendations (coding standards → Working style) apply here.** Before presenting options/findings/recommendations: filter out non-viable ones (no strawmen; ≥2 only when ≥2 are genuinely viable, else present the single viable path and name what was rejected), second-guess each, verify any code-modifying option against the actual current code (cite `file:line`), and lead with a recommendation backed by grounded reasoning. Match ceremony to stakes. In normal mode, the user decides. With active auto-design and existing remediation authorization, select and record the strongest eligible technical fix; never auto-waive risk or dismiss a critical/major finding, and escalate reserved decisions. **Recommendation hardening:** apply `_shared/recommendation-hardening.md` — for **high-stakes** findings (CRITICAL/MAJOR severity) spawn one independent challenger and reconcile *before* recording the recommendation; for all consequential findings run the in-context layers and close with the `Confidence:` / `Hardening:` disclosure.
+> **Grounded Options & Recommendations (coding standards → Working style) apply here.** Before presenting options/findings/recommendations: filter out non-viable ones (no strawmen; ≥2 only when ≥2 are genuinely viable, else present the single viable path and name what was rejected), second-guess each, verify any code-modifying option against the actual current code (cite `file:line`), and lead with a recommendation backed by grounded reasoning. Match ceremony to stakes. In normal mode, the user decides. With active auto-design and existing remediation authorization, select and record the strongest eligible technical fix; never auto-waive risk or dismiss a critical/major finding, and escalate reserved decisions. The narrow deliver-specific clause under **Deliver integration** amends this wording only for eligible minor plan-document notes with delegated provenance; reserved, security, and scope risks remain unchanged. **Recommendation hardening:** apply `_shared/recommendation-hardening.md` — for **high-stakes** findings (CRITICAL/MAJOR severity) spawn one independent challenger and reconcile *before* recording the recommendation; for all consequential findings run the in-context layers and close with the `Confidence:` / `Hardening:` disclosure.
 
 - **Be adversarial, not hostile** — findings should feel helpful, not critical.
 - **Specificity over volume** — one precise finding beats ten vague ones; never pad.
@@ -321,8 +377,19 @@ specific findings).
 
 ---
 
+
+## Deliver integration (preflight)
+
+When deliver invokes preflight with `--auto-design`, invoking deliver + `--auto-design` authorizes fixing eligible in-scope plan-document findings. Reserved rulings and iteration-bound handling follow the preflight skill and **do not** gain broader authority. Under deliver + auto-design, eligible minor (🟡) notes are recorded as accepted notes with delegated provenance (deliver root ID/eligibility) without a user ruling; reserved, security, and scope decisions still stop/park. This narrow deliver-specific clause amends the "never auto-waive risk" wording and the report-format "delegated resolution does not authorize applying the fix or waiving a finding" wording only for eligible minor plan-document notes: it is a minor plan-document note, not risk acceptance, and it gives `PASSED WITH NOTES` an authorized provenance path. Record the deliver root ID and eligibility in the finding's delegated resolution.
+
+**Blocked-report recovery.** An interactive `/deliver` rerun of a completed blocked report routes to preflight resolution/re-scan through the question tool: present the finding, collect the reserved ruling, apply an authorized fix, verify, write a new report. A non-interactive result stops. This route never weakens a reserved ruling.
+
+**Pause routing.** All pauses use the question tool and return the shared pending-question record (deliver classifies the result and routes: answered/inline applies the answer; non-interactive decision → park; non-interactive routine → skip/list (no park); non-interactive failure → stop; interactive cancellation → re-ask/stop locally). Keep the normal-mode chat wording intact.
+
 > **Workspace hygiene (non-negotiable):** put every temporary artifact this run creates in
-> `$CODEOPS_TMPDIR` (fallback: the OS temp directory), never in the repository, and delete them
+> the validated `$CODEOPS_TMPDIR` in the owning worktree's `codeops/tmp/<runtime-id>/`.
+> Without ready runtime scratch, warn, continue output-only work and report file-backed steps
+> unavailable; do not select an OS-temp fallback. Delete them
 > all before reporting completion. Never delete user files, versioned artifacts, worktrees, or
 > another session's temporary files. Full rules:
 > [_shared/workspace-hygiene.md](../../_shared/workspace-hygiene.md).
