@@ -1,4 +1,5 @@
-import { makeStyles, tokens } from '@fluentui/react-components';
+import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
+import type { CollapsibleSectionProps } from './CollapsibleSection.types';
 
 /** Layout only: Card and Accordion retain ownership of surface and focus styling. */
 const useStyles = makeStyles({
@@ -43,6 +44,11 @@ const useStyles = makeStyles({
     marginInline: 0,
   },
   body: { paddingBlockStart: tokens.spacingVerticalS },
+  bodyMedium: {
+    // Logical properties inset the body without shifting the header and flip automatically in RTL.
+    paddingInline: tokens.spacingHorizontalM,
+    paddingBlockEnd: tokens.spacingVerticalM,
+  },
 });
 
 /** Classes attached to the component's own elements and public Fluent slots. */
@@ -63,11 +69,30 @@ export type CollapsibleSectionClasses = {
   actions: string;
   /** Panel inset adjustment to avoid duplicate Card padding. */
   panel: string;
-  /** Token-based separation between header and body. */
+  /** Token-based separation between header and body, plus the optional medium body inset. */
   body: string;
 };
 
-/** Returns the local layout classes; visual header sizes remain Fluent's responsibility. */
-export function useCollapsibleSectionStyles(): CollapsibleSectionClasses {
-  return useStyles();
+/**
+ * Returns the local layout classes; visual header sizes remain Fluent's responsibility.
+ *
+ * @param bodyPadding - resolved body inset variant; `'medium'` adds the logical body inset class
+ * @returns classes attached to the component's elements and public Fluent slots
+ */
+export function useCollapsibleSectionStyles(
+  bodyPadding: NonNullable<CollapsibleSectionProps['bodyPadding']>
+): CollapsibleSectionClasses {
+  const styles = useStyles();
+
+  return {
+    root: styles.root,
+    headerRow: styles.headerRow,
+    heading: styles.heading,
+    button: styles.button,
+    expandIcon: styles.expandIcon,
+    title: styles.title,
+    actions: styles.actions,
+    panel: styles.panel,
+    body: mergeClasses(styles.body, bodyPadding === 'medium' ? styles.bodyMedium : undefined),
+  };
 }

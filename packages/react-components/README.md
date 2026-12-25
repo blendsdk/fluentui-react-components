@@ -206,17 +206,18 @@ The application supplies the title, body and independent header actions. The
 component supplies a filled small Card, a real heading, disclosure semantics and
 conditional local focus recovery. It does not fetch or persist data.
 
-| Prop                | Type                                              | Default      | Description                                                                                                                                                                    |
-| ------------------- | ------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `title`             | `ReactNode`                                       | — (required) | Meaningful, non-interactive disclosure label; not a native tooltip.                                                                                                            |
-| `children`          | `ReactNode`                                       | — (required) | Body content; unmounts when Fluent's collapse exit completes.                                                                                                                  |
-| `actions`           | `ReactNode`                                       | —            | Controls beside the heading, immediately absent while collapsed.                                                                                                               |
-| `collapsed`         | `boolean`                                         | —            | Controlled state; when defined, overrides the initial uncontrolled value.                                                                                                      |
-| `defaultCollapsed`  | `boolean`                                         | `false`      | Initial uncontrolled state; later prop changes do not reset it.                                                                                                                |
-| `onCollapsedChange` | `(collapsed: boolean) => void`                    | —            | Reports one requested user change; mount and prop updates never notify.                                                                                                        |
-| `headingLevel`      | `2 \| 3 \| 4 \| 5 \| 6`                           | `2`          | Real heading level, independent of visual size.                                                                                                                                |
-| `size`              | `'small' \| 'medium' \| 'large' \| 'extra-large'` | `'large'`    | Accordion header size only; the Card always stays small and filled.                                                                                                            |
-| …                   | `ComponentPropsWithoutRef<'div'>`                 | —            | Native props pass to the root div, except owned `title`, `children` and `dangerouslySetInnerHTML`. Classes merge, inline style passes through, and the ref points to that div. |
+| Prop                | Type                                              | Default      | Description                                                                                                                                                                                                                                                        |
+| ------------------- | ------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `title`             | `ReactNode`                                       | — (required) | Meaningful, non-interactive disclosure label; not a native tooltip.                                                                                                                                                                                                |
+| `children`          | `ReactNode`                                       | — (required) | Body content; unmounts when Fluent's collapse exit completes.                                                                                                                                                                                                      |
+| `actions`           | `ReactNode`                                       | —            | Controls beside the heading, immediately absent while collapsed.                                                                                                                                                                                                   |
+| `collapsed`         | `boolean`                                         | —            | Controlled state; when defined, overrides the initial uncontrolled value.                                                                                                                                                                                          |
+| `defaultCollapsed`  | `boolean`                                         | `false`      | Initial uncontrolled state; later prop changes do not reset it.                                                                                                                                                                                                    |
+| `onCollapsedChange` | `(collapsed: boolean) => void`                    | —            | Reports one requested user change; mount and prop updates never notify.                                                                                                                                                                                            |
+| `headingLevel`      | `2 \| 3 \| 4 \| 5 \| 6`                           | `2`          | Real heading level, independent of visual size.                                                                                                                                                                                                                    |
+| `size`              | `'small' \| 'medium' \| 'large' \| 'extra-large'` | `'large'`    | Accordion header size only; the Card always stays small and filled.                                                                                                                                                                                                |
+| `bodyPadding`       | `'none' \| 'medium'`                              | `'none'`     | Padding around the body content only; the header, chevron and actions do not move. Use `'none'` for full-width content that supplies its own padding (such as a grid) and `'medium'` for forms, description lists and plain text. Uses logical properties for RTL. |
+| …                   | `ComponentPropsWithoutRef<'div'>`                 | —            | Native props pass to the root div, except owned `title`, `children`, `bodyPadding` and `dangerouslySetInnerHTML`. Classes merge, inline style passes through, and the ref points to that div.                                                                      |
 
 #### Uncontrolled details and DescriptionList composition
 
@@ -231,6 +232,7 @@ import {
 <CollapsibleSection
   title="Personal details"
   headingLevel={2}
+  bodyPadding="medium"
   actions={<Button aria-label="Edit personal details">Edit</Button>}
 >
   <DescriptionList layout="columns">
@@ -271,6 +273,16 @@ The callback is optional in both modes; omitting it does not prevent uncontrolle
 changes, while controlled usage remains fixed until the parent updates the prop.
 Switching between controlled and uncontrolled modes during a mounted lifetime is
 not a supported contract.
+
+#### Body padding
+
+The default `bodyPadding="none"` keeps the flush body for full-width content that
+supplies its own padding, such as a grid. Set `bodyPadding="medium"` for forms,
+description lists and plain text so the body is inset from the Card edge on both
+sides and at the bottom. The padding uses logical properties and follows
+right-to-left layout; the header, chevron and actions do not move. The
+description-list example above uses `bodyPadding="medium"`; omit it for
+grid-like or self-padded content.
 
 #### Accessibility, lifecycle and localization
 

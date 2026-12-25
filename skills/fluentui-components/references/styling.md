@@ -141,6 +141,16 @@ context:
 Prefer standard grid mechanisms over `display: contents`: a wrapper that keeps
 its box keeps the caller's `className` and `style` meaningful.
 
+### CollapsibleSection body padding
+
+When a `CollapsibleSection` body holds content without its own inset, set
+`bodyPadding="medium"` for forms, description lists and plain text so the body
+sits inside the Card edge on both inline sides and at the bottom. Keep the
+default `bodyPadding="none"` for full-width content that supplies its own
+padding, such as a grid, or content that should sit flush. The inset applies to
+the body wrapper with logical properties only: the header, chevron and actions
+keep their geometry, and right-to-left layouts flip automatically.
+
 ## Theming, dark mode and RTL
 
 - Never read the theme from JavaScript; tokens resolve against the active
