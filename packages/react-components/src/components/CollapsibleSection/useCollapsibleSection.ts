@@ -76,6 +76,7 @@ export function useCollapsibleSection(
     onCollapsedChange,
     headingLevel = 2,
     size = 'large',
+    bodyPadding = 'none',
     ...rootProps
   } = props;
   const [internalCollapsed, setInternalCollapsed] = useState(defaultCollapsed);
@@ -87,7 +88,7 @@ export function useCollapsibleSection(
   const bodyRef = useRef<HTMLDivElement>(null);
   const previousCollapsed = useRef(effectiveCollapsed);
   const ownedFocus = useRef<Element | null>(null);
-  const classes = useCollapsibleSectionStyles();
+  const classes = useCollapsibleSectionStyles(bodyPadding);
 
   /** Membership comes from Fluent, avoiding a toggle based on stale captured state. */
   const onToggle: AccordionToggleEventHandler<string> = (_event, data) => {

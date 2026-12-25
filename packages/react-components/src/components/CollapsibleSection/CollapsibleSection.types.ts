@@ -33,4 +33,11 @@ export type CollapsibleSectionProps = Omit<
   headingLevel?: 2 | 3 | 4 | 5 | 6;
   /** Fluent Accordion header size, not Card size; defaults to large. */
   size?: 'small' | 'medium' | 'large' | 'extra-large';
+  /**
+   * Padding around the body content only; the header, chevron and actions are not affected.
+   * Defaults to `'none'` for full-width content that supplies its own padding, such as a grid.
+   * Use `'medium'` to inset forms, description lists and plain text from the Card edge with
+   * Fluent horizontal spacing and bottom spacing; logical properties keep it correct in RTL.
+   */
+  bodyPadding?: 'none' | 'medium';
 };
