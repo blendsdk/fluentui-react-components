@@ -1,7 +1,7 @@
 import { Card, FluentProvider, webLightTheme } from '@fluentui/react-components';
-import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
-import { createRef } from 'react';
+import { createRef, type RefObject } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { CollapsibleSection } from '../src/index';
 import { useCollapsibleSection } from '../src/components/CollapsibleSection/useCollapsibleSection';
@@ -15,6 +15,36 @@ function ThemeProvider({ children }: { children: ReactNode }): ReactElement {
 function generatedCss(): string {
   return Array.from(document.styleSheets)
     .flatMap(sheet => Array.from(sheet.cssRules, rule => rule.cssText))
+    .join('\n');
+}
+
+/** Narrows a stylesheet rule to a style rule without casting. */
+function isStyleRule(rule: CSSRule): rule is CSSStyleRule {
+  return rule.type === CSSRule.STYLE_RULE;
+}
+
+/** Returns non-debug class names applied to an element. */
+function appliedClassNames(element: Element): string[] {
+  return Array.from(element.classList)
+    .filter(name => !name.startsWith('___'))
+    .sort();
+}
+
+/** Returns generated style rules whose selector references an element's applied classes. */
+function appliedRules(element: Element): CSSStyleRule[] {
+  const classes = appliedClassNames(element);
+  return Array.from(document.styleSheets).flatMap(sheet =>
+    Array.from(sheet.cssRules).filter(
+      (rule): rule is CSSStyleRule =>
+        isStyleRule(rule) && classes.some(name => rule.selectorText.includes(`.${name}`))
+    )
+  );
+}
+
+/** Joins the declarations of an element's applied rules as static text. */
+function appliedDeclarations(element: Element): string {
+  return appliedRules(element)
+    .map(rule => rule.style.cssText)
     .join('\n');
 }
 
@@ -166,5 +196,67 @@ describe('CollapsibleSection internals', () => {
     expect(
       screen.getByRole('button', { name: 'Details' }).querySelector('svg')
     ).toBeInTheDocument();
+  });
+
+  it('should scope medium body padding tokens to the body wrapper without moving headers', () => {
+    const noneRef = createRef<HTMLDivElement>();
+    const mediumRef = createRef<HTMLDivElement>();
+    const renderSection = (
+      bodyPadding: 'none' | 'medium',
+      content: string,
+      ref: RefObject<HTMLDivElement | null>
+    ) => (
+      <CollapsibleSection
+        ref={ref}
+        title="Details"
+        bodyPadding={bodyPadding}
+        actions={<button>Edit</button>}
+      >
+        <span>{content}</span>
+      </CollapsibleSection>
+    );
+    render(
+      <>
+        {renderSection('none', 'None content', noneRef)}
+        {renderSection('medium', 'Medium content', mediumRef)}
+      </>,
+      { wrapper: ThemeProvider }
+    );
+    const noneBody = screen.getByText('None content').parentElement;
+    const mediumBody = screen.getByText('Medium content').parentElement;
+    const noneRoot = noneRef.current;
+    const mediumRoot = mediumRef.current;
+    if (!noneBody || !mediumBody || !noneRoot || !mediumRoot) {
+      throw new Error('Both rendered sections must be mounted.');
+    }
+    const roots: [HTMLDivElement, HTMLDivElement] = [noneRoot, mediumRoot];
+    const noneDeclarations = appliedDeclarations(noneBody);
+    const mediumDeclarations = appliedDeclarations(mediumBody);
+
+    // Generated rules are checked only for the classes each body element applies.
+    expect(noneDeclarations).toMatch(/padding-block-start:\s*var\(--spacingVerticalS\)/);
+    expect(noneDeclarations).not.toMatch(/padding-inline:\s*var\(--spacingHorizontalM\)/);
+    expect(noneDeclarations).not.toMatch(/padding-block-end:\s*var\(--spacingVerticalM\)/);
+    expect(mediumDeclarations).toMatch(/padding-block-start:\s*var\(--spacingVerticalS\)/);
+    expect(mediumDeclarations).toMatch(/padding-inline:\s*var\(--spacingHorizontalM\)/);
+    expect(mediumDeclarations).toMatch(/padding-block-end:\s*var\(--spacingVerticalM\)/);
+    for (const declarations of [noneDeclarations, mediumDeclarations]) {
+      expect(declarations).not.toMatch(/padding-(?:left|right|bottom)\s*:/);
+    }
+
+    const normalize = (element: Element) => appliedClassNames(element).join(' ');
+    expect(normalize(roots[0])).toBe(normalize(roots[1]));
+    const headerParts = roots.map(root => {
+      const disclosure = within(root).getByRole('button', { name: 'Details' });
+      const heading = within(root).getByRole('heading', { name: 'Details' });
+      const actionWrapper = within(root).getByRole('button', { name: 'Edit' }).parentElement;
+      const chevron = disclosure.querySelector('svg');
+      if (!chevron || !actionWrapper) throw new Error('Header parts must exist.');
+      return { heading, disclosure, chevron, actionWrapper };
+    });
+    for (const part of ['heading', 'disclosure', 'chevron', 'actionWrapper'] as const) {
+      expect(normalize(headerParts[0][part])).toBe(normalize(headerParts[1][part]));
+    }
+    expect(normalize(noneBody)).not.toBe(normalize(mediumBody));
   });
 });
