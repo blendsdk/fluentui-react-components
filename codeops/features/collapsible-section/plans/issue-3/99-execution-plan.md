@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-25 01:36
-> **Progress**: 7/8 tasks (88%)
+> **Last Updated**: 2026-12-25 02:03
+> **Progress**: 8/8 tasks (100%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -87,7 +87,7 @@ AR-7.
 - [x] 1.3.1 Add ST-7 body-scoped generated-CSS token, logical-property and class-isolation assertions — `packages/react-components/test/collapsible-section.impl.test.tsx` ✅ (completed: 2026-12-25 01:30; impl test 17/17; pnpm verify 89 files / 971 tests)
 - [x] 1.3.2 Add a `BodyPadding` Storybook variant showing both values with labels/description stating when to use each — `packages/react-components/src/components/CollapsibleSection/stories/CollapsibleSection.stories.tsx` ✅ (completed: 2026-12-25 01:35; story added with use-case labels; type-check and pnpm verify pass)
 - [x] 1.3.3 Document the prop and when-to-use guidance in the README and bundled skill styling reference; update the existing DescriptionList example to `bodyPadding="medium"` and the native-props row to list `bodyPadding` as owned — `packages/react-components/README.md`, `skills/fluentui-components/references/styling.md` ✅ (completed: 2026-12-25 01:36; README + bundled skill styling reference updated; skill check and pnpm verify pass)
-- [ ] 1.3.4 Format intended changes (including plan/roadmap markdown) and run the full project verify, browser suite, skills/pack checks and Storybook build; record actual results and any CI-owned matrix deferral here
+- [x] 1.3.4 Format intended changes (including plan/roadmap markdown) and run the full project verify, browser suite, skills/pack checks and Storybook build; record actual results and any CI-owned matrix deferral here ✅ (completed: 2026-12-25 02:03; verify/storybook/skills/pack pass; new browser specs pass; unchanged TileGrid perf test fails under host load (user accepted as environmental))
 
 **Verify (gate)**: `pnpm verify`, `pnpm storybook:build`, `pnpm skills:check`, `pnpm pack:check`,
 `pnpm test:browser`, and `pnpm test:browser:all` when Firefox/WebKit are locally installed (otherwise
