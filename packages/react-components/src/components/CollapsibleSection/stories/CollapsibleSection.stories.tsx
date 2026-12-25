@@ -11,6 +11,11 @@ const useStyles = makeStyles({
   commands: { display: 'flex', flexWrap: 'wrap', gap: tokens.spacingHorizontalS },
   // A deliberately narrow workbench width exercises wrapping, not a component sizing contract.
   narrow: { width: '18rem', maxWidth: '100%' },
+  // Story-only sample content that supplies its own padding like a full-width grid.
+  selfPadded: {
+    padding: tokens.spacingHorizontalM,
+    backgroundColor: tokens.colorNeutralBackground3,
+  },
 });
 
 /** Workbench metadata and the manual acceptance checklist for native browser behavior. */
@@ -114,6 +119,28 @@ export const HeaderSizes: Story = {
             The Card surface and padding stay small.
           </CollapsibleSection>
         ))}
+      </div>
+    );
+  },
+};
+
+/** Compare default flush padding for self-padded content with medium padding for forms, lists and text. */
+export const BodyPadding: Story = {
+  render: () => {
+    const styles = useStyles();
+    return (
+      <div className={styles.stack}>
+        <CollapsibleSection title="None: full-width or self-padded content">
+          <div className={styles.selfPadded}>
+            Content that already supplies its own padding, such as a grid.
+          </div>
+        </CollapsibleSection>
+        <CollapsibleSection title="Medium: forms, description lists and text" bodyPadding="medium">
+          <DescriptionList layout="columns">
+            <DescriptionListItem label="Name">Alex Morgan</DescriptionListItem>
+            <DescriptionListItem label="Plan">Pro</DescriptionListItem>
+          </DescriptionList>
+        </CollapsibleSection>
       </div>
     );
   },
