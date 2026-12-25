@@ -27,6 +27,7 @@ None.
 | Commit                                   | Phase    | Started              | State |
 | ---------------------------------------- | -------- | -------------------- | ----- |
 | f6305aa5ad4cc0a3870e8cdc5e4097ca24b72b2d | plan end | 2026-12-25T01:07:33Z | no CI |
+| 9cf2f1e992b5edcfb6d6b54fdb6894e96e9042e5 | merge    | 2026-12-25T08:20:38Z | green |
 
 No run was triggered for this branch (CI runs on `main` pushes and pull requests only; workflow
 probe found 3 active workflows, so the zero-run outcome is `not triggered` with ledger state
@@ -41,6 +42,6 @@ probe found 3 active workflows, so the zero-run outcome is `not triggered` with 
 
 ## Issue closes
 
-| Issue | PR  | Commits                                     | Branch          | State          |
-| ----- | --- | ------------------------------------------- | --------------- | -------------- |
-| gh:3  | —   | 724c321, ae98da1, f1a4fce, 092a28a, f6305aa | codeops/issue-3 | awaiting merge |
+| Issue | PR   | Commits                                              | Branch          | State     |
+| ----- | ---- | ---------------------------------------------------- | --------------- | --------- |
+| gh:3  | gh:4 | 724c321, ae98da1, f1a4fce, 092a28a, f6305aa, ccbedc5 | codeops/issue-3 | closed #3 |
